@@ -1,0 +1,33 @@
+t_ch = scn.(scn.info.selectedScn_str).info.time_in_sec;
+ind_last = analy_res.pwrsoc.ind_last;
+
+Pgen_raw = analy_res.pwrgen.Pgen(:);
+Pgen_eff = Pgen_raw * batsp.eff_tmp/100 * batsp.eff_id/100 * batsp.eff_bcr/100;
+Pload_total = analy_res.pwrsoc.P_Total(:);
+Pnet = Pgen_eff - Pload_total / batsp.eff_pcm * 100;
+
+figure()
+set(groot,'DefaultAxesFontSize',16)
+set(groot,'DefaultTextFontSize',16)
+tiledlayout(2,1,"TileSpacing","compact","Padding","compact")
+
+nexttile()
+plot(t_ch(1:ind_last)/3600, Pgen_raw(1:ind_last), 'Color', [0.85 0.33 0.10], 'LineWidth', 1.4)
+hold on
+plot(t_ch(1:ind_last)/3600, Pgen_eff(1:ind_last), 'Color', [0.93 0.69 0.13], 'LineWidth', 1.4)
+plot(t_ch(1:ind_last)/3600, Pload_total(1:ind_last), 'Color', [0 0.45 0.74], 'LineWidth', 1.4)
+grid on
+legend({'Generated Power (Raw)', 'Generated Power (Eff.)', 'Consumed Power'}, 'Location', 'best')
+ylabel('Power [W]')
+title("Power Balance: " + string(scn.info.selectedScn_str))
+xlim([t_ch(1) t_ch(ind_last)]/3600)
+
+nexttile()
+plot(t_ch(1:ind_last)/3600, Pnet(1:ind_last), 'k', 'LineWidth', 1.4)
+hold on
+yline(0, '--', 'Color', [0.5 0.5 0.5])
+grid on
+xlabel('time [hr]')
+ylabel('Net Power [W]')
+xlim([t_ch(1) t_ch(ind_last)]/3600)
+

@@ -1,0 +1,474 @@
+%% Choose Scenario
+ind_standby = find(~flag_contact);                         % 통신 불가 시간 전체
+ind_contday = find(flag_contact & ~flag_eclipse_SAT);      % 통신+햇빛
+ind_contecl = find(flag_contact & flag_eclipse_SAT);       % 통신+그림자
+
+if (flag_scn == flag_standby) || (flag_scn == flag_pay1op) || (flag_scn == flag_pay2op)
+	ind_ch = ind_standby;      % ind_standby(1) = start / ind_standby(3683) = eclipse
+elseif flag_scn == flag_contday
+	ind_ch = ind_contday;
+elseif flag_scn == flag_contecl
+	ind_ch = ind_contecl;
+else
+	ind_ch = 1:length(Pgen);
+end
+
+
+t_ch = simspan(ind_ch) - simspan(ind_ch(1));
+Pgen_ch = Pgen(ind_ch);
+
+flag_eclipse_SAT_ch = flag_eclipse_SAT(ind_ch);
+flag_contact_ch = flag_contact(ind_ch);
+flag_sunpointing_ch = flag_sunpointing(ind_ch);
+% ------------------------------------------------------------------- %
+% ------- END: PREDEFINED POWER CONSUMPTION MODES FOR COMPONENTS ---- %
+% ------------------------------------------------------------------- %
+
+INFO_FIELD = struct(   "len"               , [], ...
+	"time_in_sec"         , [], ...
+	"flag_eclipse"         , [], ...
+	"flag_contact"         , [], ...
+	"flag_sunpointing"      , [], ...
+	"eload_total"         , []);
+	% "mode_payload"         , [], ...
+CHANNEL_FIELD = struct(   "OBC"               , [], ...
+	"SANT_TMTC"                  , [], ...
+	"STRX_TMTC"               , [], ...
+	"SANT_DATA"                  , [], ...
+	"STRX_DATA"               , [], ...
+	"UANT"               , [], ...
+	"UTX"                   , [], ...
+	"Cubecomputer"         , [], ...
+	"Cubesense_Sun"         , [], ...
+	"Cubesense_Earth"      , [], ...
+	"CubeMag_Deployable"   , [], ...
+	"CubeWheel_3V3"         , [], ...
+	"CubeWheel_VBAT"      , [], ...
+	"CubeTorquers"         , [], ...
+	"Solar_Array1"         , [], ...
+	"Solar_Array2"         , [], ...
+	"PCDU"                  , [], ...
+	"GRX"               , [], ...
+	"CAM"         , [], ...
+	"PAY"       , []);
+
+% SCENARIO LIST
+% 0: EARLY ORBIT         EO      Detumbling & Deploying deployable elements
+% 1: STAND-BY            SB      Sun Pointing & Minimum cross-sectional area (Velocity or Nadir Pointing)
+% 2: STRX AT DAYSIDE      SD      S-band Communication at Dayside
+% 3: STRX AT ECLIPSE      SE      S-band Communication at Eclipse
+
+SCN.SC00EO.info = INFO_FIELD;
+SCN.SC01SB.info = INFO_FIELD;
+SCN.SC02SD.info = INFO_FIELD;
+SCN.SC03SE.info = INFO_FIELD;
+
+SCN.SC00EO.eload = CHANNEL_FIELD;
+SCN.SC01SB.eload = CHANNEL_FIELD;
+SCN.SC02SD.eload = CHANNEL_FIELD;
+SCN.SC03SE.eload = CHANNEL_FIELD;
+
+
+
+switch flag_scn
+	%-----------------------------------------------------------------------------------------------------------------------------
+	%% Early Orbit
+	   case flag_earlyorb
+	len_sc = length(t_ch);
+	SCN.SC00EO.info.len					= len_sc;
+	SCN.SC00EO.info.time_in_sec			= t_ch;
+	SCN.SC00EO.info.flag_eclipse		= flag_eclipse_SAT_ch;
+	SCN.SC00EO.info.flag_contact		= flag_contact_ch;
+	SCN.SC00EO.info.flag_sunpointing	= flag_sunpointing_ch;
+	SCN.SC00EO.info.mode_payload		= zeros(len_sc,1); % Original: mode_payload is all zeros for EO
+
+	SCN.SC00EO.eload.OBC               = ones(len_sc,1) * POWER_MODES.OBC.ON;
+	SCN.SC00EO.eload.UHF_ANT            = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+	SCN.SC00EO.eload.UHF_TX            = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+	SCN.SC00EO.eload.UHF_TX(mod(SCN.SC00EO.info.time_in_sec,30) == 0,1) = POWER_MODES.UHF_TX.BEACON;
+	SCN.SC00EO.eload.UHF_RX            = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+	SCN.SC00EO.eload.UHF_RX(SCN.SC00EO.info.flag_contact,1) = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+	SCN.SC00EO.eload.S_TX               = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+	SCN.SC00EO.eload.S_TX(SCN.SC00EO.info.flag_contact,1) = POWER_MODES.S_TX.CONTACT_ACTIVE;
+	SCN.SC00EO.eload.S_RX               = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+	SCN.SC00EO.eload.S_RX(SCN.SC00EO.info.flag_contact,1) = POWER_MODES.S_RX.CONTACT_ACTIVE;
+	SCN.SC00EO.eload.PCDU               = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+	SCN.SC00EO.eload.Cubecomputer         = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+	SCN.SC00EO.eload.Cubesense_Sun      = zeros(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+	% SCN.SC00EO.eload.Cubesense_Sun(SCN.SC00EO.info.flag_sunpointing,1) = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+	SCN.SC00EO.eload.Cubesense_Earth      = zeros(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+	SCN.SC00EO.eload.CubeMag_Deployable   = ones(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+	SCN.SC00EO.eload.CubeWheel_3V3      = ones(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+	% SCN.SC00EO.eload.CubeWheel_3V3(SCN.SC00EO.info.flag_contact,1) = POWER_MODES.CubeWheel_3V3.CONTACT;
+	SCN.SC00EO.eload.CubeWheel_VBAT      = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+	% SCN.SC00EO.eload.CubeWheel_VBAT(SCN.SC00EO.info.flag_contact,1) = POWER_MODES.CubeWheel_VBAT.CONTACT;
+	SCN.SC00EO.eload.CubeTorquers         = ones(len_sc,1) * POWER_MODES.CubeTorquers.ON * 0.8;
+	SCN.SC00EO.eload.GRX            = zeros(len_sc,1) * POWER_MODES.GRX.ON;
+	% SCN.SC00EO.eload.GRX(SCN.SC00EO.info.time_in_sec < 300,1) = POWER_MODES.GRX.ON;
+	SCN.SC00EO.eload.PAY1               = ones(len_sc,1) * POWER_MODES.PAY1.EO_STANDBY; % Original: ones(len_sc,1)*8;
+	% Original commented out: SCN.SC00EO.eload.PAY1(SCN.SC00EO.info.mode_payload == 1,1) = 12; -> This mode_payload is not active in EO
+	SCN.SC00EO.eload.PAY2               = ones(len_sc,1) * POWER_MODES.PAY2.OFF; % Original: zeros(len_sc,1)*2.4;
+	SCN.SC00EO.eload.CAM               = ones(len_sc,1) * POWER_MODES.CAM.OFF; % Original: zeros(len_sc,1);
+	% Original commented out: SCN.SC00EO.eload.CAM(SCN.SC00EO.info.mode_payload == 1,1) = 2;
+	SCN.SC00EO = UpdateTotalLoad(SCN.SC00EO);
+
+	%-----------------------------------------------------------------------------------------------------------------------------
+	%% Stand-By
+	case flag_standby
+		len_sc = length(t_ch);
+		SCN.SC01SB.info.len               = len_sc;
+		SCN.SC01SB.info.time_in_sec         = t_ch;
+		SCN.SC01SB.info.flag_eclipse      = flag_eclipse_SAT_ch;
+		SCN.SC01SB.info.flag_contact      = flag_contact_ch;
+		SCN.SC01SB.info.flag_sunpointing   = flag_sunpointing_ch;
+		SCN.SC01SB.info.mode_payload      = zeros(len_sc,1); % Default, can be changed by operations below
+
+
+		%%% Always ON -> 여기는 건들 필요 없음
+		% OBC
+		SCN.SC01SB.eload.OBC                                          = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		% SANT
+		SCN.SC01SB.eload.SANT                                          = ones(len_sc,1) * POWER_MODES.SANT.ON;
+		% STRX
+		SCN.SC01SB.eload.STRX                                          = ones(len_sc,1) * POWER_MODES.STRX.ON;
+		% UANT
+		SCN.SC01SB.eload.UANT                                          = ones(len_sc,1) * POWER_MODES.UANT.ON;
+		% UTX
+		SCN.SC01SB.eload.UTX                                          = ones(len_sc,1) * POWER_MODES.UTX.ON;
+		% ADCS
+		SCN.SC01SB.eload.Cubecomputer                                    = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		% Solar Array
+		SCN.SC01SB.eload.Solar_Array1                                    = ones(len_sc,1) * POWER_MODES.Solar_Array1.ON;
+		SCN.SC01SB.eload.Solar_Array2                                    = ones(len_sc,1) * POWER_MODES.Solar_Array2.ON;
+		% PCDU
+		SCN.SC01SB.eload.PCDU                                          = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+		% PAY_UEL_ESC
+		SCN.SC01SB.eload.PAY_UEL_ESC                                    = ones(len_sc,1) * POWER_MODES.PAY_UEL_ESC.ON;
+		% PAY_UEL_OBC
+		SCN.SC01SB.eload.PAY_UEL_OBC                                    = ones(len_sc,1) * POWER_MODES.PAY_UEL_OBC.ON;
+
+
+		%%% 상황에 따라 ON/OFF 되는 것들 초기화
+		% ADCS
+		SCN.SC01SB.eload.Cubesense_Earth                                 = zeros(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		SCN.SC01SB.eload.CubeMag_Deployable                                 = zeros(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		SCN.SC01SB.eload.CubeTorquers                                    = zeros(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		SCN.SC01SB.eload.Cubesense_Sun                                    = zeros(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		SCN.SC01SB.eload.Cubesense_Sun                                    = zeros(len_sc,1) * POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		SCN.SC01SB.eload.CubeWheel_VBAT                                    = zeros(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		SCN.SC01SB.eload.CubeWheel_VBAT                                    = zeros(len_sc,1) * POWER_MODES.CubeWheel_VBAT.CONTACT;
+		% GPS RX
+		SCN.SC01SB.eload.GRX                                          = zeros(len_sc,1) * POWER_MODES.GRX.ON;
+		% PAY_UZURO_CAM
+		SCN.SC01SB.eload.PAY_UZURO_CAM                                    = zeros(len_sc,1) * POWER_MODES.PAY_UZURO_CAM.ON;
+		% PAY_UZURO_DEORBIT
+		SCN.SC01SB.eload.PAY_UZURO_DEORBIT                                 = zeros(len_sc,1) * POWER_MODES.PAY_UZURO_DEORBIT.ON;
+
+
+		%%% Deployment -> 시니라오에 따라서 작동 시간을 변경해주기. 시나리오에서 포함이 안되면 주석처리하기.
+		% SANT Deployment
+		%SCN.SC01SB.eload.SANT((SCN.SC01SB.info.time_in_sec >= 2700)&(SCN.SC01SB.info.time_in_sec < 2740),1)               = POWER_MODES.SANT.DEPLOY;
+		% Solar Array Deployment
+		%SCN.SC01SB.eload.Solar_Array1((SCN.SC01SB.info.time_in_sec >= 10)&(SCN.SC01SB.info.time_in_sec < 30),1)         = POWER_MODES.Solar_Array1.DEPLOY;  % 20초 시퀀스
+		%SCN.SC01SB.eload.Solar_Array2((SCN.SC01SB.info.time_in_sec >= 40)&(SCN.SC01SB.info.time_in_sec < 60),1)         = POWER_MODES.Solar_Array2.DEPLOY;  % 20초 시퀀스
+		%SCN.SC01SB.eload.Solar_Array1((SCN.SC01SB.info.time_in_sec >= 70)&(SCN.SC01SB.info.time_in_sec < 100),1)         = POWER_MODES.Solar_Array1.DEPLOY;  % 30초 시퀀스
+		%SCN.SC01SB.eload.Solar_Array2((SCN.SC01SB.info.time_in_sec >= 110)&(SCN.SC01SB.info.time_in_sec < 140),1)         = POWER_MODES.Solar_Array2.DEPLOY;  % 30초 시퀀스
+		%SCN.SC01SB.eload.Solar_Array1((SCN.SC01SB.info.time_in_sec >= 150)&(SCN.SC01SB.info.time_in_sec < 190),1)         = POWER_MODES.Solar_Array1.DEPLOY;  % 40초 시퀀스
+		%SCN.SC01SB.eload.Solar_Array2((SCN.SC01SB.info.time_in_sec >= 200)&(SCN.SC01SB.info.time_in_sec < 240),1)         = POWER_MODES.Solar_Array2.DEPLOY;  % 40초 시퀀스
+		% MMT Deployment
+		%SCN.SC01SB.eload.CubeMag_Deployable((SCN.SC01SB.info.time_in_sec >= 220)&(SCN.SC01SB.info.time_in_sec < 300),1)   = POWER_MODES.CubeMag_Deployable.DEPLOY;
+		% UANT Deployment
+		%SCN.SC01SB.eload.UANT((SCN.SC01SB.info.time_in_sec >= 2700)&(SCN.SC01SB.info.time_in_sec < 3000),1)               = POWER_MODES.UANT.DEPLOY;
+
+
+		%%% RF TX -> 시니라오에 따라서 작동 시간을 변경해주기. 시나리오에서 포함이 안되면 주석처리하기.
+		% STRX
+		% SCN.SC01SB.eload.STRX((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 3600),1)               = POWER_MODES.STRX.TX;
+
+		% % 비콘 시퀀스 %
+		% t = SCN.SC01SB.info.time_in_sec;  % 시간 벡터
+		SCN.SC01SB.eload.STRX(:,1) = 0;  % 초기화 (전부 OFF)
+		% ON/OFF 주기 설정
+		on_time = 1;       % 1초 ON
+		off_time = 42;     % 42초 OFF
+		period = on_time + off_time;
+		on_value = on_time/period*POWER_MODES.STRX.TX + off_time/period*POWER_MODES.STRX.ON;  % POWER_MODES에서 TX 값 가져오기
+		SCN.SC01SB.eload.STRX(:,1) = on_value;
+		% % 전체 시간 동안 반복
+		% for i = 1:length(t)
+		%     if mod(t(i), period) < on_time
+		%         SCN.SC01SB.eload.STRX(i,1) = on_value;  % ON 구간
+		%     else
+		%         SCN.SC01SB.eload.STRX(i,1) = 0;         % OFF 구간
+		%     end
+		% end
+		%
+
+		% UTX
+		% SCN.SC01SB.eload.UTX((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 3600),1)               = POWER_MODES.UTX.TX;
+
+
+		%%% Attitude Control -> 시니라오에 따라서 작동 시간을 변경해주기. 시나리오에서 포함이 안되면 주석처리하기.
+		% ADCS
+		%SCN.SC01SB.eload.Cubesense_Earth((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 7200),1)               = POWER_MODES.Cubesense_Earth.ON;
+		%SCN.SC01SB.eload.CubeMag_Deployable((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 7200),1)            = POWER_MODES.CubeMag_Deployable.ON;
+		%SCN.SC01SB.eload.CubeTorquers((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 7200),1)               = POWER_MODES.CubeTorquers.ON;
+		%SCN.SC01SB.eload.Cubesense_Sun((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 3600),1)               = POWER_MODES.Cubesense_Sun.BASE;
+		%SCN.SC01SB.eload.Cubesense_Sun((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 7200),1)               = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		%SCN.SC01SB.eload.CubeWheel_VBAT((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 3600),1)               = POWER_MODES.CubeWheel_VBAT.BASE;
+		%SCN.SC01SB.eload.CubeWheel_VBAT((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 7200),1)               = POWER_MODES.CubeWheel_VBAT.CONTACT;
+
+
+		%%% Mission UZURO
+		% GPS RX
+		%SCN.SC01SB.eload.GRX((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)                         = POWER_MODES.GRX.ON;
+		% PAY_UZURO_CAM
+		%SCN.SC01SB.eload.PAY_UZURO_CAM((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UZURO_CAM.ON;
+		%SCN.SC01SB.eload.PAY_UZURO_CAM((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UZURO_CAM.OPERATION;
+		% PAY_UZURO_DEORBIT
+		%SCN.SC01SB.eload.PAY_UZURO_DEORBIT((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)            = POWER_MODES.PAY_UZURO_DEORBIT.ON;
+		%SCN.SC01SB.eload.PAY_UZURO_DEORBIT((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)            = POWER_MODES.PAY_UZURO_DEORBIT.OPERATION;
+
+
+		%%% Mission 1 UEL
+		% PAY_UEL_ESC
+		%SCN.SC01SB.eload.PAY_UEL_ESC((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 9000),1)               = POWER_MODES.PAY_UEL_ESC.OPERATION;
+		% PAY_UEL_OBC
+		%SCN.SC01SB.eload.PAY_UEL_OBC((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 9000),1)               = POWER_MODES.PAY_UEL_OBC.OPERATION;
+
+
+		%%% Mission 2 UEL
+		% PAY_UEL_ESC
+		%SCN.SC01SB.eload.PAY_UEL_ESC((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UEL_ESC.OPERATION;
+		% PAY_UEL_OBC
+		%SCN.SC01SB.eload.PAY_UEL_OBC((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UEL_OBC.OPERATION;
+
+
+		%%% Mission Yonsei
+		% PAY_UZURO_CAM
+		%SCN.SC01SB.eload.PAY_UZURO_CAM((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UZURO_CAM.ON;
+		%SCN.SC01SB.eload.PAY_UZURO_CAM((SCN.SC01SB.info.time_in_sec >= 0)&(SCN.SC01SB.info.time_in_sec < 1800),1)               = POWER_MODES.PAY_UZURO_CAM.OPERATION;
+
+
+		SCN.SC01SB = UpdateTotalLoad(SCN.SC01SB);
+
+
+		%SCN.SC01SB.eload.Cubecomputer                                    = zeros(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		%SCN.SC01SB.eload.Cubesense_Sun                                    = zeros(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		% SCN.SC01SB.eload.Cubesense_Sun(SCN.SC01SB.info.flag_sunpointing,1)         = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		%SCN.SC01SB.eload.Cubesense_Earth                                 = zeros(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		%SCN.SC01SB.eload.CubeMag_Deployable                                 = zeros(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		%SCN.SC01SB.eload.CubeWheel_3V3                                    = zeros(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+		% SCN.SC01SB.eload.CubeWheel_3V3(SCN.SC01SB.info.flag_contact,1)            = POWER_MODES.CubeWheel_3V3.CONTACT;
+		%SCN.SC01SB.eload.CubeWheel_VBAT                                    = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		% SCN.SC01SB.eload.CubeWheel_VBAT(SCN.SC01SB.info.flag_contact,1)            = POWER_MODES.CubeWheel_VBAT.CONTACT;
+		%SCN.SC01SB.eload.CubeTorquers                                    = zeros(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		%SCN.SC01SB.eload.GPS_ANT                                       = zeros(len_sc,1) * POWER_MODES.GPS_ANT.ON;
+		%SCN.SC01SB.eload.GPS_RX                                          = zeros(len_sc,1) * POWER_MODES.GPS_RX.OFF;
+		% SCN.SC01SB.eload.GPS_RX(SCN.SC01SB.info.time_in_sec < 300,1)            = POWER_MODES.GPS_RX.ACTIVE;
+		%SCN.SC01SB.eload.OBC                                          = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		%SCN.SC01SB.eload.UHF_ANT                                       = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+		%SCN.SC01SB.eload.UHF_TX                                          = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+		% SCN.SC01SB.eload.UHF_TX(mod(SCN.SC01SB.info.time_in_sec,30) == 0,1)         = POWER_MODES.UHF_TX.BEACON;
+		%SCN.SC01SB.eload.UHF_RX                                          = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+		% SCN.SC01SB.eload.UHF_RX(SCN.SC01SB.info.flag_contact,1)                  = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+		%SCN.SC01SB.eload.S_TX                                          = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+		% SCN.SC01SB.eload.S_TX(SCN.SC01SB.info.flag_contact,1)                  = POWER_MODES.S_TX.CONTACT_ACTIVE;
+		%SCN.SC01SB.eload.S_RX                                          = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+		% SCN.SC01SB.eload.S_RX(SCN.SC01SB.info.flag_contact,1)                  = POWER_MODES.S_RX.CONTACT_ACTIVE;
+		%SCN.SC01SB.eload.PAY1                                          = ones(len_sc,1) * POWER_MODES.PAY1.OFF; % Original: zeros(len_sc,1);
+		% SCN.SC01SB.eload.PAY1(SCN.SC01SB.info.mode_payload == 1,1)               = POWER_MODES.PAY1.OPERATION_ACTIVE; % Original: 5*1.5*2;
+		%SCN.SC01SB.eload.PAY2                                          = ones(len_sc,1) * POWER_MODES.PAY2.STANDBY; % Original: ones(len_sc,1)*0.3;
+		% SCN.SC01SB.eload.PAY2(SCN.SC01SB.info.mode_payload == 2,1)               = POWER_MODES.PAY2.OPERATION_ACTIVE; % Original: 5*3;
+		%SCN.SC01SB.eload.CAM                                          = ones(len_sc,1) * POWER_MODES.CAM.OFF; % Original: zeros(len_sc,1);
+		% SCN.SC01SB.eload.CAM(SCN.SC01SB.info.mode_payload == 1,1)               = POWER_MODES.CAM.ACTIVE; % Original: 2;
+
+		%SCN.SC01SB.eload.SANT                                          = zeros(len_sc,1);
+		%SCN.SC01SB.eload.SANT((SCN.SC01SB.info.time_in_sec >= 20)&(SCN.SC01SB.info.time_in_sec < 300),1)               = POWER_MODES.SANT.DEPLOY;
+		%SCN.SC01SB = UpdateTotalLoad(SCN.SC01SB);
+
+		%-----------------------------------------------------------------------------------------------------------------------------
+		% %% S-band TRX at Dayside
+		%    case flag_contday
+		% len_sc = length(t_ch);
+		% SCN.SC02SD.info.len               = len_sc;
+		% SCN.SC02SD.info.time_in_sec         = t_ch;
+		% SCN.SC02SD.info.flag_eclipse         = flag_eclipse_SAT_ch;
+		% SCN.SC02SD.info.flag_contact         = flag_contact_ch;
+		% SCN.SC02SD.info.flag_sunpointing      = flag_sunpointing_ch;
+		% SCN.SC02SD.info.mode_payload         = zeros(len_sc,1);
+		%
+		% SCN.SC02SD.eload.Battery_Heater      = ones(len_sc,1) * POWER_MODES.Battery_Heater.OFF;
+		% SCN.SC02SD.eload.PCDU               = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+		% SCN.SC02SD.eload.Cubecomputer         = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		% SCN.SC02SD.eload.Cubesense_Sun      = ones(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		% SCN.SC02SD.eload.Cubesense_Sun(SCN.SC02SD.info.flag_sunpointing,1) = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		% SCN.SC02SD.eload.Cubesense_Earth      = ones(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		% SCN.SC02SD.eload.CubeMag_Deployable   = ones(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		% SCN.SC02SD.eload.CubeMag_Compact      = ones(len_sc,1) * POWER_MODES.CubeMag_Compact.ON;
+		% SCN.SC02SD.eload.CubeWheel_3V3      = ones(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+		% SCN.SC02SD.eload.CubeWheel_3V3(SCN.SC02SD.info.flag_contact,1) = POWER_MODES.CubeWheel_3V3.CONTACT;
+		% SCN.SC02SD.eload.CubeWheel_VBAT      = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		% SCN.SC02SD.eload.CubeWheel_VBAT(SCN.SC02SD.info.flag_contact,1) = POWER_MODES.CubeWheel_VBAT.CONTACT;
+		% SCN.SC02SD.eload.CubeTorquers         = ones(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		% SCN.SC02SD.eload.GPS_ANT            = ones(len_sc,1) * POWER_MODES.GPS_ANT.ON;
+		% SCN.SC02SD.eload.GPS_RX            = ones(len_sc,1) * POWER_MODES.GPS_RX.OFF;
+		% SCN.SC02SD.eload.GPS_RX(SCN.SC02SD.info.time_in_sec < 300,1) = POWER_MODES.GPS_RX.ACTIVE;
+		% SCN.SC02SD.eload.OBC               = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		% SCN.SC02SD.eload.UHF_ANT            = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+		% SCN.SC02SD.eload.UHF_TX            = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+		% SCN.SC02SD.eload.UHF_TX(mod(SCN.SC02SD.info.time_in_sec,30) == 0,1) = POWER_MODES.UHF_TX.BEACON;
+		% SCN.SC02SD.eload.UHF_RX            = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+		% SCN.SC02SD.eload.UHF_RX(SCN.SC02SD.info.flag_contact,1) = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+		% SCN.SC02SD.eload.S_TX               = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+		% SCN.SC02SD.eload.S_TX(SCN.SC02SD.info.flag_contact,1) = POWER_MODES.S_TX.CONTACT_ACTIVE;
+		% SCN.SC02SD.eload.S_RX               = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+		% SCN.SC02SD.eload.S_RX(SCN.SC02SD.info.flag_contact,1) = POWER_MODES.S_RX.CONTACT_ACTIVE;
+		% SCN.SC02SD.eload.PAY1               = ones(len_sc,1) * POWER_MODES.PAY1.OFF;
+		% SCN.SC02SD.eload.PAY1(SCN.SC02SD.info.mode_payload == 1,1) = POWER_MODES.PAY1.OPERATION_ACTIVE;
+		% SCN.SC02SD.eload.PAY2               = ones(len_sc,1) * POWER_MODES.PAY2.STANDBY;
+		% SCN.SC02SD.eload.PAY2(SCN.SC02SD.info.mode_payload == 2,1) = POWER_MODES.PAY2.OPERATION_ACTIVE;
+		% SCN.SC02SD.eload.CAM               = ones(len_sc,1) * POWER_MODES.CAM.OFF;
+		% SCN.SC02SD.eload.CAM(SCN.SC02SD.info.mode_payload == 1,1) = POWER_MODES.CAM.ACTIVE;
+		% SCN.SC02SD = UpdateTotalLoad(SCN.SC02SD);
+		%
+		%
+		%-----------------------------------------------------------------------------------------------------------------------------
+		% %% S-band TRX at Eclipise (Note: Power values are identical to Dayside Contact in original)
+		%    case flag_contecl
+		% len_sc = length(t_ch);
+		% SCN.SC03SE.info.len               = len_sc;
+		% SCN.SC03SE.info.time_in_sec         = t_ch;
+		% SCN.SC03SE.info.flag_eclipse         = flag_eclipse_SAT_ch;
+		% SCN.SC03SE.info.flag_contact         = flag_contact_ch;
+		% SCN.SC03SE.info.flag_sunpointing      = flag_sunpointing_ch;
+		% SCN.SC03SE.info.mode_payload         = zeros(len_sc,1);
+		%
+		% SCN.SC03SE.eload.Battery_Heater      = ones(len_sc,1) * POWER_MODES.Battery_Heater.OFF;
+		% SCN.SC03SE.eload.PCDU               = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+		% SCN.SC03SE.eload.Cubecomputer         = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		% SCN.SC03SE.eload.Cubesense_Sun      = ones(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		% SCN.SC03SE.eload.Cubesense_Sun(SCN.SC03SE.info.flag_sunpointing,1) = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		% SCN.SC03SE.eload.Cubesense_Earth      = ones(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		% SCN.SC03SE.eload.CubeMag_Deployable   = ones(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		% SCN.SC03SE.eload.CubeMag_Compact      = ones(len_sc,1) * POWER_MODES.CubeMag_Compact.ON;
+		% SCN.SC03SE.eload.CubeWheel_3V3      = ones(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+		% SCN.SC03SE.eload.CubeWheel_3V3(SCN.SC03SE.info.flag_contact,1) = POWER_MODES.CubeWheel_3V3.CONTACT;
+		% SCN.SC03SE.eload.CubeWheel_VBAT      = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		% SCN.SC03SE.eload.CubeWheel_VBAT(SCN.SC03SE.info.flag_contact,1) = POWER_MODES.CubeWheel_VBAT.CONTACT;
+		% SCN.SC03SE.eload.CubeTorquers         = ones(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		% SCN.SC03SE.eload.GPS_ANT            = ones(len_sc,1) * POWER_MODES.GPS_ANT.ON;
+		% SCN.SC03SE.eload.GPS_RX            = ones(len_sc,1) * POWER_MODES.GPS_RX.OFF;
+		% SCN.SC03SE.eload.GPS_RX(SCN.SC03SE.info.time_in_sec < 300,1) = POWER_MODES.GPS_RX.ACTIVE;
+		% SCN.SC03SE.eload.OBC               = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		% SCN.SC03SE.eload.UHF_ANT            = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+		% SCN.SC03SE.eload.UHF_TX            = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+		% SCN.SC03SE.eload.UHF_TX(mod(SCN.SC03SE.info.time_in_sec,30) == 0,1) = POWER_MODES.UHF_TX.BEACON;
+		% SCN.SC03SE.eload.UHF_RX            = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+		% SCN.SC03SE.eload.UHF_RX(SCN.SC03SE.info.flag_contact,1) = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+		% SCN.SC03SE.eload.S_TX               = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+		% SCN.SC03SE.eload.S_TX(SCN.SC03SE.info.flag_contact,1) = POWER_MODES.S_TX.CONTACT_ACTIVE;
+		% SCN.SC03SE.eload.S_RX               = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+		% SCN.SC03SE.eload.S_RX(SCN.SC03SE.info.flag_contact,1) = POWER_MODES.S_RX.CONTACT_ACTIVE;
+		% SCN.SC03SE.eload.PAY1               = ones(len_sc,1) * POWER_MODES.PAY1.OFF;
+		% SCN.SC03SE.eload.PAY1(SCN.SC03SE.info.mode_payload == 1,1) = POWER_MODES.PAY1.OPERATION_ACTIVE;
+		% SCN.SC03SE.eload.PAY2               = ones(len_sc,1) * POWER_MODES.PAY2.STANDBY;
+		% SCN.SC03SE.eload.PAY2(SCN.SC03SE.info.mode_payload == 2,1) = POWER_MODES.PAY2.OPERATION_ACTIVE;
+		% SCN.SC03SE.eload.CAM               = ones(len_sc,1) * POWER_MODES.CAM.OFF;
+		% SCN.SC03SE.eload.CAM(SCN.SC03SE.info.mode_payload == 1,1) = POWER_MODES.CAM.ACTIVE;
+		% SCN.SC03SE = UpdateTotalLoad(SCN.SC03SE);
+		%
+		%
+		%-----------------------------------------------------------------------------------------------------------------------------
+		% %% Payload 1 Operation
+		%    case flag_pay1op
+		% len_sc = length(t_ch);
+		% SCN.SC04P1.info.len                  = len_sc;
+		% SCN.SC04P1.info.time_in_sec            = t_ch;
+		% SCN.SC04P1.info.flag_eclipse         = flag_eclipse_SAT_ch;
+		% SCN.SC04P1.info.flag_contact         = flag_contact_ch;
+		% SCN.SC04P1.info.flag_sunpointing      = flag_sunpointing_ch;
+		% SCN.SC04P1.info.mode_payload         = zeros(len_sc,1); % Initialize
+		% SCN.SC04P1.info.mode_payload((SCN.SC04P1.info.time_in_sec > 1000)&(SCN.SC04P1.info.time_in_sec < 1015),1) = 1; % PAY1 active window
+		%
+		% SCN.SC04P1.eload.Battery_Heater         = ones(len_sc,1) * POWER_MODES.Battery_Heater.OFF;
+		% SCN.SC04P1.eload.PCDU               = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+		% SCN.SC04P1.eload.Cubecomputer         = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		% SCN.SC04P1.eload.Cubesense_Sun         = ones(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		% SCN.SC04P1.eload.Cubesense_Sun(SCN.SC04P1.info.flag_sunpointing,1) = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		% SCN.SC04P1.eload.Cubesense_Earth      = ones(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		% SCN.SC04P1.eload.CubeMag_Deployable      = ones(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		% SCN.SC04P1.eload.CubeMag_Compact      = ones(len_sc,1) * POWER_MODES.CubeMag_Compact.ON;
+		% SCN.SC04P1.eload.CubeWheel_3V3         = ones(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+		% SCN.SC04P1.eload.CubeWheel_3V3(SCN.SC04P1.info.flag_contact,1) = POWER_MODES.CubeWheel_3V3.CONTACT;
+		% SCN.SC04P1.eload.CubeWheel_VBAT         = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		% SCN.SC04P1.eload.CubeWheel_VBAT(SCN.SC04P1.info.flag_contact,1) = POWER_MODES.CubeWheel_VBAT.CONTACT;
+		% SCN.SC04P1.eload.CubeTorquers         = ones(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		% SCN.SC04P1.eload.GPS_ANT            = ones(len_sc,1) * POWER_MODES.GPS_ANT.ON;
+		% SCN.SC04P1.eload.GPS_RX               = ones(len_sc,1) * POWER_MODES.GPS_RX.OFF;
+		% SCN.SC04P1.eload.GPS_RX((SCN.SC04P1.info.time_in_sec > 400)&(SCN.SC04P1.info.time_in_sec < 2000),1) = POWER_MODES.GPS_RX.ACTIVE;
+		% SCN.SC04P1.eload.OBC               = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		% SCN.SC04P1.eload.UHF_ANT            = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+		% SCN.SC04P1.eload.UHF_TX               = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+		% SCN.SC04P1.eload.UHF_TX(mod(SCN.SC04P1.info.time_in_sec,30) == 0,1) = POWER_MODES.UHF_TX.BEACON;
+		% SCN.SC04P1.eload.UHF_RX               = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+		% SCN.SC04P1.eload.UHF_RX(SCN.SC04P1.info.flag_contact,1) = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+		% SCN.SC04P1.eload.S_TX               = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+		% SCN.SC04P1.eload.S_TX(SCN.SC04P1.info.flag_contact,1) = POWER_MODES.S_TX.CONTACT_ACTIVE;
+		% SCN.SC04P1.eload.S_RX               = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+		% SCN.SC04P1.eload.S_RX(SCN.SC04P1.info.flag_contact,1) = POWER_MODES.S_RX.CONTACT_ACTIVE;
+		% SCN.SC04P1.eload.PAY1               = ones(len_sc,1) * POWER_MODES.PAY1.OFF; % Default OFF
+		% SCN.SC04P1.eload.PAY1(SCN.SC04P1.info.mode_payload == 1,1) = POWER_MODES.PAY1.OPERATION_ACTIVE; % Active during its window
+		% SCN.SC04P1.eload.PAY2               = ones(len_sc,1) * POWER_MODES.PAY2.STANDBY; % Default STANDBY
+		% SCN.SC04P1.eload.PAY2(SCN.SC04P1.info.mode_payload == 2,1) = POWER_MODES.PAY2.OPERATION_ACTIVE;
+		% SCN.SC04P1.eload.CAM               = ones(len_sc,1) * POWER_MODES.CAM.OFF; % Default OFF
+		% SCN.SC04P1.eload.CAM(SCN.SC04P1.info.mode_payload == 1,1) = POWER_MODES.CAM.ACTIVE; % Active with PAY1
+		% SCN.SC04P1 = UpdateTotalLoad(SCN.SC04P1);
+		%
+		%
+		%-----------------------------------------------------------------------------------------------------------------------------
+		% %% Payload 2 Operation
+		%    case flag_pay2op
+		% len_sc = length(t_ch);
+		% SCN.SC05P2.info.len               = len_sc;
+		% SCN.SC05P2.info.time_in_sec         = t_ch;
+		% SCN.SC05P2.info.flag_eclipse         = flag_eclipse_SAT_ch;
+		% SCN.SC05P2.info.flag_contact         = flag_contact_ch;
+		% SCN.SC05P2.info.flag_sunpointing      = flag_sunpointing_ch;
+		% SCN.SC05P2.info.mode_payload         = zeros(len_sc,1); % Initialize
+		% SCN.SC05P2.info.mode_payload((SCN.SC05P2.info.time_in_sec > 1000)&(SCN.SC05P2.info.time_in_sec < 1600),1) = 2; % PAY2 active window
+		%
+		% SCN.SC05P2.eload.Battery_Heater      = ones(len_sc,1) * POWER_MODES.Battery_Heater.OFF;
+		% SCN.SC05P2.eload.PCDU               = ones(len_sc,1) * POWER_MODES.PCDU.ON;
+		% SCN.SC05P2.eload.Cubecomputer         = ones(len_sc,1) * POWER_MODES.Cubecomputer.ON;
+		% SCN.SC05P2.eload.Cubesense_Sun      = ones(len_sc,1) * POWER_MODES.Cubesense_Sun.BASE;
+		% SCN.SC05P2.eload.Cubesense_Sun(SCN.SC05P2.info.flag_sunpointing,1) = POWER_MODES.Cubesense_Sun.SUN_POINTING;
+		% SCN.SC05P2.eload.Cubesense_Earth      = ones(len_sc,1) * POWER_MODES.Cubesense_Earth.ON;
+		% SCN.SC05P2.eload.CubeMag_Deployable   = ones(len_sc,1) * POWER_MODES.CubeMag_Deployable.ON;
+		% SCN.SC05P2.eload.CubeMag_Compact      = ones(len_sc,1) * POWER_MODES.CubeMag_Compact.ON;
+		% SCN.SC05P2.eload.CubeWheel_3V3      = ones(len_sc,1) * POWER_MODES.CubeWheel_3V3.BASE;
+		% SCN.SC05P2.eload.CubeWheel_3V3(SCN.SC05P2.info.flag_contact,1) = POWER_MODES.CubeWheel_3V3.CONTACT;
+		% SCN.SC05P2.eload.CubeWheel_VBAT      = ones(len_sc,1) * POWER_MODES.CubeWheel_VBAT.BASE;
+		% SCN.SC05P2.eload.CubeWheel_VBAT(SCN.SC05P2.info.flag_contact,1) = POWER_MODES.CubeWheel_VBAT.CONTACT;
+		% SCN.SC05P2.eload.CubeTorquers         = ones(len_sc,1) * POWER_MODES.CubeTorquers.ON;
+		% SCN.SC05P2.eload.GPS_ANT            = ones(len_sc,1) * POWER_MODES.GPS_ANT.ON;
+		% SCN.SC05P2.eload.GPS_RX            = ones(len_sc,1) * POWER_MODES.GPS_RX.OFF;
+		% SCN.SC05P2.eload.GPS_RX(SCN.SC05P2.info.time_in_sec < 300,1) = POWER_MODES.GPS_RX.ACTIVE;
+		% SCN.SC05P2.eload.OBC               = ones(len_sc,1) * POWER_MODES.OBC.ON;
+		% SCN.SC05P2.eload.UHF_ANT            = ones(len_sc,1) * POWER_MODES.UHF_ANT.ON;
+		% SCN.SC05P2.eload.UHF_TX            = ones(len_sc,1) * POWER_MODES.UHF_TX.OFF;
+		% SCN.SC05P2.eload.UHF_TX(mod(SCN.SC05P2.info.time_in_sec,30) == 0,1) = POWER_MODES.UHF_TX.BEACON;
+		% SCN.SC05P2.eload.UHF_RX            = ones(len_sc,1) * POWER_MODES.UHF_RX.BASE;
+		% SCN.SC05P2.eload.UHF_RX(SCN.SC05P2.info.flag_contact,1) = POWER_MODES.UHF_RX.CONTACT_ACTIVE;
+		% SCN.SC05P2.eload.S_TX               = ones(len_sc,1) * POWER_MODES.S_TX.OFF;
+		% SCN.SC05P2.eload.S_TX(SCN.SC05P2.info.flag_contact,1) = POWER_MODES.S_TX.CONTACT_ACTIVE;
+		% SCN.SC05P2.eload.S_RX               = ones(len_sc,1) * POWER_MODES.S_RX.BASE;
+		% SCN.SC05P2.eload.S_RX(SCN.SC05P2.info.flag_contact,1) = POWER_MODES.S_RX.CONTACT_ACTIVE;
+		% SCN.SC05P2.eload.PAY1               = ones(len_sc,1) * POWER_MODES.PAY1.OFF; % Default OFF
+		% SCN.SC05P2.eload.PAY1(SCN.SC05P2.info.mode_payload == 1,1) = POWER_MODES.PAY1.OPERATION_ACTIVE;
+		% SCN.SC05P2.eload.PAY2               = ones(len_sc,1) * POWER_MODES.PAY2.STANDBY; % Default STANDBY
+		% SCN.SC05P2.eload.PAY2(SCN.SC05P2.info.mode_payload == 2,1) = POWER_MODES.PAY2.OPERATION_ACTIVE; % Active during its window
+		% SCN.SC05P2.eload.CAM               = ones(len_sc,1) * POWER_MODES.CAM.OFF; % Default OFF
+		% SCN.SC05P2.eload.CAM(SCN.SC05P2.info.mode_payload == 1,1) = POWER_MODES.CAM.ACTIVE;
+		% SCN.SC05P2 = UpdateTotalLoad(SCN.SC05P2);
+end

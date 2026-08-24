@@ -1,0 +1,26 @@
+% plot component power consumption
+
+TOPNAME = scn.SC24HR.eload;
+LABELS = fieldnames(TOPNAME);
+PCONS_ARR = zeros(scn.SC24HR.info.len,length(LABELS)+1);
+
+for k = 1:length(LABELS)
+	if ~isempty(TOPNAME.(LABELS{k}))
+	PCONS_ARR(:, k) = TOPNAME.(LABELS{k});
+	end
+end
+
+PCONS_ARR(:, k+1) = scn.SC24HR.info.eload_total;
+LABELS2 = LABELS;
+LABELS2{k+1} = 'Total Power Consumption';
+
+for k = 1:length(LABELS2)
+LABELS2{k} = strrep(LABELS2{k},'_', ' ');
+end
+
+figure()
+plot(scn.SC24HR.info.time_in_sec/3600,PCONS_ARR)
+title(" Mode Power Consumption")
+legend(LABELS2)
+xlim([scn.SC24HR.info.time_in_sec(1) scn.SC24HR.info.time_in_sec(end)]/3600)
+xlabel('time [hr]')
